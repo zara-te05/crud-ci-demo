@@ -1,0 +1,18 @@
+services:
+  app:
+    build:
+      context: .
+      target: runtime
+    image: crud-ci-demo:latest
+    volumes:
+      - crud-data:/data
+
+  test:
+    build:
+      context: .
+      target: test
+    image: crud-ci-demo:test
+    profiles: ["test"]
+
+volumes:
+  crud-data:
