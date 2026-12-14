@@ -3,4 +3,4 @@
 from crud_app.repository import Task, TaskRepository
 
 __all__ = ["Task", "TaskRepository"]
-__version__ = "0.1.0"
+__version__ = "0.2.0"

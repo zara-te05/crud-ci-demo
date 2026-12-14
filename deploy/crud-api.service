@@ -1,0 +1,20 @@
+# Servicio systemd para correr la API en EC2.
+# Instalar:  sudo cp deploy/crud-api.service /etc/systemd/system/
+#            sudo systemctl daemon-reload && sudo systemctl enable --now crud-api
+[Unit]
+Description=crud-ci-demo API (FastAPI)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=ec2-user
+WorkingDirectory=/opt/crud-api
+Environment=HOST=0.0.0.0
+Environment=PORT=8000
+Environment=CRUD_DB_PATH=/opt/crud-api/data/tasks.db
+ExecStart=/opt/crud-api/venv/bin/crud-api
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

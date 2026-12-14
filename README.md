@@ -1,12 +1,13 @@
 # crud-ci-demo
 
-CRUD mínimo de tareas en Python (SQLite + CLI), pensado como proyecto de control para probar un pipeline de CI/CD.
+API REST de tareas con FastAPI + SQLite, pensada como proyecto de control para probar un pipeline de CI/CD con deploy a S3 y EC2.
 
 ## Estructura
 
 ```
-src/crud_app/      código (repository.py = CRUD, cli.py = comandos)
+src/crud_app/      código (api.py = FastAPI, repository.py = CRUD SQLite, cli.py = CLI)
 tests/             pruebas con pytest
+deploy/            servicio systemd para EC2
 .github/workflows/ci.yml   pipeline: lint -> tests (matriz) -> build -> deploy a S3
 ```
 
@@ -17,11 +18,39 @@ python -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -e ".[dev]"
 
-crud-app add "Comprar pan"
-crud-app list
-crud-app update 1 --done
-crud-app delete 1
+uvicorn crud_app.api:app --reload
 ```
+
+Documentación interactiva: http://127.0.0.1:8000/docs
+
+| Método | Ruta              | Descripción                       |
+|--------|-------------------|-----------------------------------|
+| GET    | `/health`         | Estado y versión                  |
+| GET    | `/tasks`          | Listar tareas                     |
+| POST   | `/tasks`          | Crear `{"title": "..."}` → 201    |
+| GET    | `/tasks/{id}`     | Ver una tarea                     |
+| PATCH  | `/tasks/{id}`     | Editar `{"title"?, "done"?}`      |
+| DELETE | `/tasks/{id}`     | Borrar → 204                      |
+
+Variables de entorno: `HOST` (0.0.0.0), `PORT` (8000), `CRUD_DB_PATH` (tasks.db). El comando `crud-api` arranca uvicorn con ellas.
+
+También sigue disponible la CLI: `crud-app add "Comprar pan"`, `crud-app list`, etc.
+
+## EC2 (manual, primera vez)
+
+En una instancia Amazon Linux 2023 con Python 3.10+ y un rol/credenciales con lectura al bucket:
+
+```bash
+sudo mkdir -p /opt/crud-api/data && sudo chown -R ec2-user /opt/crud-api
+python3 -m venv /opt/crud-api/venv
+aws s3 cp s3://<S3_BUCKET>/crud-ci-demo/latest/ /tmp/dist/ --recursive
+/opt/crud-api/venv/bin/pip install /tmp/dist/*.whl
+sudo cp deploy/crud-api.service /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now crud-api
+curl localhost:8000/health
+```
+
+Abre el puerto 8000 en el Security Group (o pon Nginx delante en el 80). La API corre con un solo worker porque SQLite admite un solo escritor.
 
 ## Checks (los mismos que corre CI)
 
