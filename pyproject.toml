@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "crud-app"
-version = "0.2.0"
+version = "0.3.0"
 description = "API CRUD de tareas (FastAPI) para probar CI/CD"
 requires-python = ">=3.10"
 dependencies = ["fastapi>=0.110", "uvicorn[standard]>=0.29"]

@@ -7,7 +7,7 @@ API REST de tareas con FastAPI + SQLite, pensada como proyecto de control para p
 ```
 src/crud_app/      código (api.py = FastAPI, repository.py = CRUD SQLite, cli.py = CLI)
 tests/             pruebas con pytest
-deploy/            servicio systemd para EC2
+deploy/            user data y política IAM para EC2
 .github/workflows/ci.yml   pipeline: lint -> tests (matriz) -> build -> deploy a S3
 ```
 
@@ -36,21 +36,29 @@ Variables de entorno: `HOST` (0.0.0.0), `PORT` (8000), `CRUD_DB_PATH` (tasks.db)
 
 También sigue disponible la CLI: `crud-app add "Comprar pan"`, `crud-app list`, etc.
 
-## EC2 (manual, primera vez)
+## EC2 (la instancia jala de S3)
 
-En una instancia Amazon Linux 2023 con Python 3.10+ y un rol/credenciales con lectura al bucket:
+El pipeline solo publica en `s3://narvalla-demos/crud-ci-demo/latest/`. La instancia revisa ese prefijo cada minuto; si el `.whl` cambió, lo instala y reinicia la API.
 
-```bash
-sudo mkdir -p /opt/crud-api/data && sudo chown -R ec2-user /opt/crud-api
-python3 -m venv /opt/crud-api/venv
-aws s3 cp s3://<S3_BUCKET>/crud-ci-demo/latest/ /tmp/dist/ --recursive
-/opt/crud-api/venv/bin/pip install /tmp/dist/*.whl
-sudo cp deploy/crud-api.service /etc/systemd/system/
-sudo systemctl daemon-reload && sudo systemctl enable --now crud-api
-curl localhost:8000/health
+```
+push a main -> CI pasa -> deploy sube a S3 -> EC2 (timer cada 60 s) sincroniza -> reinicia crud-api
 ```
 
-Abre el puerto 8000 en el Security Group (o pon Nginx delante en el 80). La API corre con un solo worker porque SQLite admite un solo escritor.
+1. **Rol IAM** para EC2 con la política `deploy/ec2-s3-read-policy.json` (solo lectura de `crud-ci-demo/latest/`).
+2. **Lanzar la instancia**: Amazon Linux 2023, con ese rol, y en *Advanced details → User data* pega `deploy/user-data.sh`.
+3. **Security Group**: entrada TCP 8000 (o pon Nginx delante en el 80).
+4. Probar: `curl http://<ip-publica>:8000/health`.
+
+En la instancia:
+
+```bash
+systemctl status crud-api                 # la API
+systemctl list-timers crud-api-pull.timer # cuándo vuelve a revisar S3
+journalctl -u crud-api-pull -n 20         # qué desplegó
+sudo /opt/crud-api/pull.sh                # forzar una revisión ya
+```
+
+La base SQLite vive en `/opt/crud-api/data/tasks.db` y no se toca en los deploys. La API corre con un solo worker porque SQLite admite un solo escritor.
 
 ## Checks (los mismos que corre CI)
 

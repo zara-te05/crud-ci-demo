@@ -51,3 +51,11 @@ def test_delete(repo):
 def test_delete_missing(repo):
     with pytest.raises(TaskNotFoundError):
         repo.delete(42)
+
+
+def test_priority_default_and_update(repo):
+    task = repo.create("Con prioridad")
+    assert task.priority == "medium"
+    assert repo.update(task.id, priority="low").priority == "low"
+    with pytest.raises(ValueError):
+        repo.create("Mala", priority="urgent")
