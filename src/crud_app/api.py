@@ -8,16 +8,18 @@ from __future__ import annotations
 
 import os
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Annotated, Literal
 
 from fastapi import FastAPI, Query, Request, Response, status
-from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
 from crud_app import __version__
 from crud_app.repository import TaskNotFoundError, TaskRepository
 
 Priority = Literal["low", "medium", "high"]
+INDEX_HTML = Path(__file__).parent / "static" / "index.html"
 
 
 class TaskIn(BaseModel):
@@ -78,8 +80,8 @@ def create_app(db_path: str | None = None) -> FastAPI:
         return JSONResponse(status_code=422, content={"detail": str(exc)})
 
     @app.get("/", include_in_schema=False)
-    def root():
-        return RedirectResponse(url="/docs")
+    def frontend():
+        return FileResponse(INDEX_HTML)
 
     @app.get("/health", tags=["ops"])
     def health() -> dict:

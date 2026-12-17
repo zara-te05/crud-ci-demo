@@ -20,10 +20,11 @@ def test_health(client):
     assert r.json() == {"status": "ok", "version": __version__}
 
 
-def test_root_redirects_to_docs(client):
-    r = client.get("/", follow_redirects=False)
-    assert r.status_code in (302, 307)
-    assert r.headers["location"] == "/docs"
+def test_frontend_is_served(client):
+    r = client.get("/")
+    assert r.status_code == 200
+    assert r.headers["content-type"].startswith("text/html")
+    assert "<title>Tareas" in r.text
 
 
 def test_crud_flow(client):
